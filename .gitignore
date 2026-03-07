@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Nested virtualenvs (e.g., when src is a separate workspace)
+src/.venv/
+src/venv/
+src/env/
+
+# Editor directories
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Builds
+dist/
+build/
+*.egg-info/
+
+# WandB
+wandb/
+
+# macOS
+.DS_Store
+
+# Temporary files
+*.tmp
+*.swp
+
+# Ignore generated documentation
+/docs/
+
+# Ignore nested git directory under src (common when the working tree is rooted at src)
+src/.git/
+src/.gitmodules
+src/.gitignore

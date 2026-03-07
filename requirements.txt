@@ -1,0 +1,20 @@
+# LunarSwarm-RL — Python dependencies
+# Tested on Python 3.14.3, Apple M4 (MPS)
+#
+# Install:
+#   pip install -r requirements.txt
+#
+# For MPS (Apple Silicon), PyTorch ships with MPS support built in —
+# no separate install needed. Pass --device mps to train.py.
+
+# Core ML
+torch>=2.3.0
+numpy>=1.26.0
+
+# Experiment tracking (W&B)
+# Set WANDB_MODE=offline to run without internet.
+# Set WANDB_MODE=disabled to skip W&B entirely (CSV logging only).
+wandb>=0.17.0
+
+# Visualisation (renderer.py — not yet implemented)
+# pygame>=2.5.0
