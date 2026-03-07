@@ -51,6 +51,8 @@ class LunarEnv(
         self.depot_stock:     int          = 0
         self.step_count:      int          = 0
         self.episode_done:    bool         = False
+        # Accumulate reward over the episode for logging / checkpointing
+        self.episode_reward:  float        = 0.0
 
         logger.info(
             "LunarEnv created | grid=%dx%d agents=%d obs_dim=%d max_steps=%d depot_stock=%d",
@@ -75,9 +77,10 @@ class LunarEnv(
         self._place_blueprint()
         self._place_drones()
         self._init_hazard_state()
-        self.depot_stock  = self.cfg.depot_stock
-        self.step_count   = 0
-        self.episode_done = False
+        self.depot_stock     = self.cfg.depot_stock
+        self.step_count      = 0
+        self.episode_done    = False
+        self.episode_reward  = 0.0
 
         obs = self._build_all_observations()
         positions = self._get_drone_positions()
@@ -107,6 +110,7 @@ class LunarEnv(
         self._apply_solar_damage()
 
         reward = self._compute_reward(events)
+        self.episode_reward += float(reward)
         rewards = np.full(self.cfg.n_agents, reward, dtype=np.float32)
 
         self.step_count += 1

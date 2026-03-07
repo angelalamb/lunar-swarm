@@ -56,7 +56,7 @@ class EpisodeMixin:
     def _build_info(self, events: dict, reward: float) -> dict:
         total_cells = int((self.blueprint != 0).sum())
         built_cells = int((self.blueprint == -1).sum())
-        return {
+        info = {
             "step":               self.step_count,
             "reward":             reward,
             "cells_built":        events["cells_built"],
@@ -72,3 +72,9 @@ class EpisodeMixin:
             "agent_statuses":     [d.status.name for d in self.drones],
             "agent_carrying":     [d.carrying for d in self.drones],
         }
+
+        # Include the final episode reward in info when the episode ends so the
+        # training loop can log mean_episode_reward and save best checkpoints.
+        if self.episode_done:
+            info["episode_reward"] = float(self.episode_reward)
+        return info
