@@ -169,6 +169,10 @@ wandb sync wandb/latest-run
 
 ---
 
+## Results
+
+- Baseline run (5M steps): **mean_episode_reward = 29.73**
+
 ## Device support
 
 The training loop defaults to CPU. For MPS acceleration on Apple Silicon:
