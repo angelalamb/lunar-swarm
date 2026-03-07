@@ -160,6 +160,8 @@ python -m ppo.train --wandb-run-name baseline-k2
 python -m ppo.train --n-envs 4 --n-epochs 4 --lr 3e-4 --checkpoint-dir runs/baseline
 ```
 
+> **Note:** CSV logs are written to `logs/training_XX_XX_XXXX_N.csv` (date + run index) so each run keeps a separate log file and avoids overwriting.
+
 ### 4. View training curves
 
 ```bash

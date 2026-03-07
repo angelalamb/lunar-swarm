@@ -31,6 +31,7 @@ import os
 import sys
 import time
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 
 # When invoked as a script (python ppo/train.py), __package__ is None and
@@ -330,6 +331,9 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--wandb-run-name",  type=str,   default="")
     p.add_argument("--checkpoint-dir",  type=str,   default="checkpoints")
     p.add_argument("--device",          type=str,   default="cpu")
+    p.add_argument("--comm-k",        type=int,   default=2)
+    p.add_argument("--entropy-coef",  type=float, default=0.01)
+    p.add_argument("--csv-log-path", type=str, default="logs/training.csv")
     p.add_argument("--debug",           action="store_true")
     return p.parse_args()
 
@@ -343,6 +347,41 @@ def _configure_logging(debug: bool) -> None:
     )
 
 
+def _unique_csv_log_path(base_path: str) -> str:
+    """Generate a non-overwriting CSV log path.
+
+    Creates a file name based on the current date and an incrementing index:
+    `training_MM_DD_YYYY_0.csv`, `training_MM_DD_YYYY_1.csv`, etc.
+
+    If the user provides a custom log path (not `training.csv`) that already
+    exists, we also avoid overwriting it by applying the same date+index scheme.
+    """
+
+    path = Path(base_path)
+    parent = path.parent or Path(".")
+    parent.mkdir(parents=True, exist_ok=True)
+
+    date_str = date.today().strftime("%m_%d_%Y")
+    stem = path.stem
+    suffix = path.suffix or ".csv"
+
+    # If the user already passed a date+index style name, keep it as-is.
+    if stem.endswith(date_str) and stem.rsplit("_", 1)[-1].isdigit():
+        return str(path)
+
+    pattern = f"{stem}_{date_str}_*{suffix}"
+    existing = sorted(parent.glob(pattern))
+
+    max_idx = -1
+    for f in existing:
+        parts = f.stem.split("_")
+        if parts and parts[-1].isdigit():
+            max_idx = max(max_idx, int(parts[-1]))
+
+    next_idx = max_idx + 1
+    return str(parent / f"{stem}_{date_str}_{next_idx}{suffix}")
+
+
 def _build_env_fns(n_envs: int) -> list:
     """Return a list of zero-argument callables, each constructing a LunarEnv."""
     from lunar_env import LunarEnv, EnvConfig
@@ -354,15 +393,25 @@ def main() -> None:
     args = _parse_args()
     _configure_logging(args.debug)
 
+    # Ensure we never overwrite an existing CSV log by using a date+index suffix.
+    csv_log_path = args.csv_log_path
+    if Path(csv_log_path).name == "training.csv" or Path(csv_log_path).exists():
+        csv_log_path = _unique_csv_log_path(csv_log_path)
+
     ppo_cfg = PPOConfig(
         total_timesteps = args.total_timesteps,
         n_envs          = args.n_envs,
         n_epochs        = args.n_epochs,
         learning_rate   = args.lr,
+        entropy_coef    = args.entropy_coef,
         wandb_run_name  = args.wandb_run_name,
         checkpoint_dir  = args.checkpoint_dir,
+        csv_log_path    = csv_log_path,
     )
-    policy_cfg = PolicyConfig(device=args.device)
+    policy_cfg = PolicyConfig(
+        device = args.device,
+        comm_k = args.comm_k,
+    )
 
     policy = LunarSwarmPolicy(policy_cfg)
     envs   = VecEnv(_build_env_fns(args.n_envs))
