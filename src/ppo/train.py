@@ -394,9 +394,8 @@ def main() -> None:
     _configure_logging(args.debug)
 
     # Ensure we never overwrite an existing CSV log by using a date+index suffix.
-    csv_log_path = args.csv_log_path
-    if Path(csv_log_path).name == "training.csv" or Path(csv_log_path).exists():
-        csv_log_path = _unique_csv_log_path(csv_log_path)
+    # This applies even when the user provides a custom log file path.
+    csv_log_path = _unique_csv_log_path(args.csv_log_path)
 
     ppo_cfg = PPOConfig(
         total_timesteps = args.total_timesteps,
