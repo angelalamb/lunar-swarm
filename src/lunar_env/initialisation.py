@@ -35,17 +35,17 @@ class InitMixin:
 
     def _place_depot(self) -> None:
         g = self.cfg.grid_size
-        # Depot at top-left quadrant, fixed for reproducibility
-        self.depot_pos = np.array([g // 4, g // 4], dtype=np.int32)
+        # Depot 2×2 block in upper-left corner with 2-cell padding
+        self.depot_pos = np.array([2, 2], dtype=np.int32)
         logger.debug("Depot placed at %s", self.depot_pos.tolist())
 
     def _place_blueprint(self) -> None:
         g = self.cfg.grid_size
         self.blueprint = np.zeros((g, g), dtype=np.int32)
 
-        # Blueprint centred in bottom-right quadrant
-        origin_r = int(g * 0.65)
-        origin_c = int(g * 0.65)
+        # Blueprint centred in lower-right corner with ~3-cell edge padding
+        origin_r = g - 5
+        origin_c = g - 5
 
         placed = 0
         for dr, dc in RING_BLUEPRINT_OFFSETS:

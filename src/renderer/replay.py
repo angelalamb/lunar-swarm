@@ -64,7 +64,7 @@ def replay_trajectory(
         cell_size      : pixels per cell (32 for GIF, 40 for live)
     """
     frames               = _load_trajectory(trajectory_path)
-    surface, rend, clock = _init_pygame(cell_size)
+    surface, rend, clock = _init_pygame(cell_size, frames)
     pil_frames           = _run_replay_loop(frames, surface, rend, clock, gif_path, fps)
     pygame.quit()
     if gif_path and pil_frames:
@@ -79,10 +79,11 @@ def _load_trajectory(path: str) -> list:
     return frames
 
 
-def _init_pygame(cell_size: int) -> tuple:
+def _init_pygame(cell_size: int, frames: list) -> tuple:
     """Initialise Pygame and return (surface, renderer, clock)."""
+    grid_size = frames[0]["terrain"].shape[0]
     pygame.init()
-    rend    = LunarRenderer(cell_size=cell_size)
+    rend    = LunarRenderer(cell_size=cell_size, grid_size=grid_size)
     surface = pygame.display.set_mode((rend.win_w, rend.win_h))
     pygame.display.set_caption("LunarSwarm-RL")
     clock   = pygame.time.Clock()

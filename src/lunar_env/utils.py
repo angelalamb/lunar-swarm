@@ -36,7 +36,9 @@ class UtilsMixin:
         return self.terrain[r, c] == CellType.OBSTACLE
 
     def _on_depot(self, drone: Drone) -> bool:
-        return bool(np.array_equal(drone.position, self.depot_pos))
+        r,  c  = int(drone.position[0]),  int(drone.position[1])
+        dr, dc = int(self.depot_pos[0]),  int(self.depot_pos[1])
+        return dr <= r <= dr + 1 and dc <= c <= dc + 1
 
     def _agent_count_at(self, r: int, c: int) -> int:
         return sum(
