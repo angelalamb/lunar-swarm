@@ -10,6 +10,7 @@ from lunar_env.types import (
     CellType,
     Drone,
     DroneStatus,
+    N_CHANNELS,
 )
 
 
@@ -18,9 +19,7 @@ class UtilsMixin:
 
     @property
     def _n_channels(self) -> int:
-        # This property exists to make the number of observation channels
-        # configurable in the future.
-        return 4
+        return N_CHANNELS
 
     def _get_drone_positions(self) -> np.ndarray:
         """Return current drone positions as [A, 2] int array."""

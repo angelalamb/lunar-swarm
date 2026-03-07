@@ -19,39 +19,78 @@ class ActionMixin:
     """Mixin with action processing and movement/interaction logic."""
 
     def _apply_actions(self, actions: np.ndarray) -> dict:
-        """Apply all drone actions. Returns event counts dict."""
+        """Apply all drone actions simultaneously. Returns event counts dict."""
         events = {
             "cells_built":     0,
             "cells_destroyed": 0,  # from craters, not actions
             "drones_rescued":  0,
             "drones_lost":     0,
         }
+
+        # Resolve movement intentions simultaneously to avoid collisions.
+        intentions = {}
         for drone in self.active_drones():
             action = Action(actions[drone.idx])
-            self._apply_single_action(drone, action, events)
+            if action == Action.STAY:
+                intentions[drone.idx] = tuple(drone.position)
+            else:
+                dr, dc = ACTION_DELTAS[action]
+                candidate = drone.position + np.array([dr, dc], dtype=np.int32)
+                if self._is_movement_blocked(candidate):
+                    intentions[drone.idx] = tuple(drone.position)
+                else:
+                    intentions[drone.idx] = (int(candidate[0]), int(candidate[1]))
+
+        # Resolve clashes where multiple drones want the same cell
+        dest_to_drones: dict[tuple[int, int], list[int]] = {}
+        for idx, dest in intentions.items():
+            dest_to_drones.setdefault(dest, []).append(idx)
+
+        for dest, idxs in dest_to_drones.items():
+            if len(idxs) <= 1:
+                continue
+            # More than one drone wants the same cell: pick one at random.
+            winner = self.rng.choice(idxs)
+            for loser in idxs:
+                if loser != winner:
+                    intentions[loser] = tuple(self.drones[loser].position)
+
+        # Resolve chains & swaps: only allow moves that ultimately lead to an empty cell.
+        current_pos = {tuple(d.position): d.idx for d in self.drones}
+        allowed_moves = set()
+        # Start with moves into currently empty cells.
+        for idx, dest in intentions.items():
+            if dest == tuple(self.drones[idx].position):
+                continue
+            if dest not in current_pos:
+                allowed_moves.add(idx)
+
+        # Propagate allowed moves along dependency chains
+        changed = True
+        while changed:
+            changed = False
+            for idx, dest in intentions.items():
+                if idx in allowed_moves:
+                    continue
+                if dest == tuple(self.drones[idx].position):
+                    continue
+                occupant = current_pos.get(dest)
+                if occupant is not None and occupant in allowed_moves:
+                    allowed_moves.add(idx)
+                    changed = True
+
+        # Apply resolved moves
+        for idx, dest in intentions.items():
+            if idx in allowed_moves:
+                self.drones[idx].position = np.array(dest, dtype=np.int32)
+
+        # Now apply non-movement actions (INTERACT) in a second pass.
+        for drone in self.active_drones():
+            action = Action(actions[drone.idx])
+            if action == Action.INTERACT:
+                self._handle_interact(drone, events)
+
         return events
-
-    def _apply_single_action(
-        self, drone: Drone, action: Action, events: dict
-    ) -> None:
-        if action == Action.INTERACT:
-            self._handle_interact(drone, events)
-        else:
-            self._handle_movement(drone, action)
-
-    def _handle_movement(self, drone: Drone, action: Action) -> None:
-        dr, dc    = ACTION_DELTAS[action]
-        candidate = drone.position + np.array([dr, dc], dtype=np.int32)
-
-        if action == Action.STAY:
-            return
-
-        if self._is_movement_blocked(candidate):
-            logger.debug("Drone %d blocked moving %s", drone.idx, action.name)
-            return
-
-        drone.position = candidate
-        self._interrupt_repair_if_moved(drone)
 
     def _handle_interact(self, drone: Drone, events: dict) -> None:
         """Handle INTERACT actions in priority order (pickup, deposit, repair)."""

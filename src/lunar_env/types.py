@@ -42,11 +42,12 @@ ACTION_DELTAS: dict[int, tuple[int, int]] = {
 
 
 # Local view channel indices
-CH_TERRAIN   = 0
-CH_BLUEPRINT = 1
-CH_SOLAR     = 2
-CH_AGENTS    = 3
-N_CHANNELS   = 4
+CH_TERRAIN       = 0
+CH_BLUEPRINT     = 1
+CH_SOLAR         = 2
+CH_AGENTS        = 3
+CH_OTHER_DRONES  = 4  # binary: another drone occupies this cell
+N_CHANNELS       = 5
 
 
 ADJACENCY_DELTAS: list[tuple[int, int]] = [(-1,0),(1,0),(0,-1),(0,1)]

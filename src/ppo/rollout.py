@@ -11,7 +11,7 @@ Shapes throughout:
     T = rollout_steps  (256)
     N = n_envs         (4)
     A = n_agents       (6)
-    O = obs_dim        (234)
+    O = obs_dim        (283)
 
 Public API:
     buf = RolloutBuffer(ppo_cfg, policy_cfg)

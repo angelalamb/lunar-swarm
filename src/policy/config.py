@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 class PolicyConfig:
     """Hyperparameters and architecture settings for the policy network."""
 
-    obs_dim:      int   = 234    # must match LunarEnv.obs_dim for n_agents=6
+    obs_dim:      int   = 283    # must match LunarEnv.obs_dim for n_agents=6
     n_agents:     int   = 6
     n_actions:    int   = 6
     hidden_dim:   int   = 128
