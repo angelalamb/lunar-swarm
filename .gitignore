@@ -39,6 +39,9 @@ wandb/
 *.tmp
 *.swp
 
+# Checkpoints (PPO training models)
+checkpoints/
+
 # Ignore generated documentation
 /docs/
 
