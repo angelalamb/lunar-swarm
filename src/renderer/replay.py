@@ -40,7 +40,7 @@ from trajectory import record_trajectory
 
 logger = logging.getLogger(__name__)
 
-GIF_FPS  = 5
+GIF_FPS  = 2
 GIF_CELL = 32
 LIVE_CELL= 40
 
