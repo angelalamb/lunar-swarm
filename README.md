@@ -15,7 +15,7 @@ Standard MARL benchmarks (MAPPO, QMIX) treat communication as either fully open 
 ## Project structure
 
 ```
-lunarswarm-rl/
+lunar-swarm/
 │
 ├── lunar_env/          # Environment package (gridworld, hazards, observations, reward)
 │   ├── __init__.py      # Public API: LunarEnv, EnvConfig, Action, CellType, DroneStatus
