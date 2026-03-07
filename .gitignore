@@ -45,6 +45,9 @@ checkpoints/
 # Ignore generated documentation
 /docs/
 
+# Trajectory dumps (renderer output)
+trajectories/
+
 # Ignore nested git directory under src (common when the working tree is rooted at src)
 src/.git/
 src/.gitmodules
