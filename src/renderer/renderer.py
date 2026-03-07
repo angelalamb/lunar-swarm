@@ -36,7 +36,7 @@ class LunarRenderer:
         grid_size: number of cells per side (default 20)
     """
 
-    def __init__(self, cell_size: int = 32, grid_size: int = 30) -> None:
+    def __init__(self, cell_size: int = 32, grid_size: int = 20) -> None:
         self.cell_size   = cell_size
         self.grid_size   = grid_size
         self.grid_px     = cell_size * grid_size
@@ -141,11 +141,9 @@ class LunarRenderer:
     def _draw_depot(
         self, surface: pygame.Surface, depot_pos: list, depot_stock: int
     ) -> None:
-        """Draw depot as a 2×2 light square with remaining stock label."""
+        """Draw depot as light square with remaining stock label."""
         r, c  = depot_pos
-        tl    = self._cell_rect(r, c).topleft
-        br    = self._cell_rect(r + 1, c + 1)
-        rect  = pygame.Rect(tl, (br.right - tl[0], br.bottom - tl[1])).inflate(-4, -4)
+        rect  = self._cell_rect(r, c).inflate(-4, -4)
         pygame.draw.rect(surface, C_DEPOT, rect)
         label = self.font_sm.render(str(depot_stock), True, C_DEPOT_TEXT)
         surface.blit(label, label.get_rect(center=rect.center))

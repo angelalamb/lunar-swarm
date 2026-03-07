@@ -8,7 +8,7 @@ from typing import Optional
 
 @dataclass
 class EnvConfig:
-    grid_size:          int   = 30
+    grid_size:          int   = 20
     n_agents:           int   = 6
     local_view_radius:  int   = 3        # 7×7 local view
     max_steps:          int   = 300
