@@ -66,7 +66,7 @@ class LunarRenderer:
         """
         surface.fill(C_BG)
         self._draw_terrain(surface, frame["terrain"])
-        self._draw_blueprint(surface, frame["blueprint"], frame["built_mask"])
+        self._draw_blueprint(surface, frame["terrain"], frame["blueprint"], frame["built_mask"])
         self._draw_solar_overlay(surface, frame["solar_mask"])
         self._draw_crater_warnings(surface, frame["crater_warnings"], pulse)
         self._draw_depot(surface, frame["depot_pos"], frame["depot_stock"])
@@ -100,20 +100,30 @@ class LunarRenderer:
                     surface.blit(overlay, self._cell_rect(r, c).topleft)
 
     def _draw_blueprint(
-        self, surface: pygame.Surface, blueprint: np.ndarray, built_mask: np.ndarray,
+        self,
+        surface: pygame.Surface,
+        terrain: np.ndarray,
+        blueprint: np.ndarray,
+        built_mask: np.ndarray,
     ) -> None:
-        """
-        Draw blueprint ring only.
+        """Draw blueprint ring only.
 
         Unbuilt target cells: faint orange tint.
         Built cells: solid orange filled square inset from cell edge.
         Non-blueprint cells: untouched (terrain shows through).
+
+        The blueprint should never obscure a crater cell — if the terrain is a
+        crater, we skip drawing the blueprint overlay entirely so the crater
+        remains visible.
         """
         faint = pygame.Surface((self.cell_size, self.cell_size), pygame.SRCALPHA)
         faint.fill((*C_BP_UNBUILT, BP_UNBUILT_ALPHA))
         pad = max(self.cell_size // 5, 3)
         for r in range(self.grid_size):
             for c in range(self.grid_size):
+                # Avoid drawing blueprint overlays on craters.
+                if terrain[r, c] == 2:
+                    continue
                 if built_mask[r, c]:
                     pygame.draw.rect(surface, C_BP_BUILT,
                                      self._cell_rect(r, c).inflate(-pad * 2, -pad * 2))

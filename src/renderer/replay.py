@@ -40,10 +40,9 @@ from trajectory import record_trajectory
 
 logger = logging.getLogger(__name__)
 
-GIF_FPS  = 10
+GIF_FPS  = 5
 GIF_CELL = 32
 LIVE_CELL= 40
-FRAME_MS = 1000 // GIF_FPS
 
 
 # ---------------------------------------------------------------------------
@@ -54,6 +53,7 @@ def replay_trajectory(
     trajectory_path: str,
     gif_path:        str | None,
     cell_size:       int,
+    fps:             int = GIF_FPS,
 ) -> None:
     """
     Load and replay a saved trajectory. Optionally export to GIF.
@@ -65,10 +65,10 @@ def replay_trajectory(
     """
     frames               = _load_trajectory(trajectory_path)
     surface, rend, clock = _init_pygame(cell_size)
-    pil_frames           = _run_replay_loop(frames, surface, rend, clock, gif_path)
+    pil_frames           = _run_replay_loop(frames, surface, rend, clock, gif_path, fps)
     pygame.quit()
     if gif_path and pil_frames:
-        _export_gif(pil_frames, gif_path)
+        _export_gif(pil_frames, gif_path, fps)
 
 
 def _load_trajectory(path: str) -> list:
@@ -95,6 +95,7 @@ def _run_replay_loop(
     rend:     LunarRenderer,
     clock:    pygame.time.Clock,
     gif_path: str | None,
+    fps:      int,
 ) -> list:
     """Run the main replay loop. Returns PIL frames if gif_path set, else None."""
     pil_frames = [] if gif_path else None
@@ -106,7 +107,7 @@ def _run_replay_loop(
         pygame.display.flip()
         if pil_frames is not None:
             pil_frames.append(_capture_frame(surface))
-        clock.tick(GIF_FPS)
+        clock.tick(fps)
     return pil_frames
 
 
@@ -116,17 +117,18 @@ def _capture_frame(surface: pygame.Surface) -> Image.Image:
     return Image.fromarray(raw.transpose(1, 0, 2))
 
 
-def _export_gif(frames: list, path: str) -> None:
+def _export_gif(frames: list, path: str, fps: int) -> None:
     """Save PIL frames as an animated GIF."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
+    duration_ms = int(1000 / fps)
     frames[0].save(
         path,
         save_all      = True,
         append_images = frames[1:],
-        duration      = FRAME_MS,
+        duration      = duration_ms,
         loop          = 0,
     )
-    logger.info("GIF exported | path=%s frames=%d fps=%d", path, len(frames), GIF_FPS)
+    logger.info("GIF exported | path=%s frames=%d fps=%d", path, len(frames), fps)
 
 
 # ---------------------------------------------------------------------------
@@ -141,14 +143,18 @@ def _parse_args() -> argparse.Namespace:
     rec = sub.add_parser("record", help="Record a trajectory from a checkpoint")
     rec.add_argument("--checkpoint", type=str, required=True)
     rec.add_argument("--out",        type=str, default="trajectory.pkl")
-    rec.add_argument("--comm-k",     type=int, default=2)
-    rec.add_argument("--device",     type=str, default="cpu")
+    rec.add_argument("--comm-k",      type=int,   default=2)
+    rec.add_argument("--crater-prob", type=float, default=None,
+                     help="Override crater spawn probability (env. crater_prob).")
+    rec.add_argument("--device",      type=str,   default="cpu")
 
     rep = sub.add_parser("replay", help="Replay a saved trajectory")
     rep.add_argument("--trajectory", type=str, required=True)
     rep.add_argument("--gif",        type=str, default=None)
     rep.add_argument("--cell-size",  type=int, default=None,
                      help="Override cell size (default: 32 for GIF, 40 for live)")
+    rep.add_argument("--fps",        type=int, default=GIF_FPS,
+                     help="Playback speed (frames per second). Lower = slower.")
 
     p.add_argument("--debug", action="store_true")
     return p.parse_args()
@@ -169,10 +175,11 @@ def main() -> None:
     _configure_logging(args.debug)
     if args.command == "record":
         record_trajectory(
-            checkpoint = args.checkpoint,
-            out_path   = args.out,
-            comm_k     = args.comm_k,
-            device     = args.device,
+            checkpoint   = args.checkpoint,
+            out_path     = args.out,
+            comm_k       = args.comm_k,
+            device       = args.device,
+            crater_prob  = args.crater_prob,
         )
     elif args.command == "replay":
         cell_size = args.cell_size or (GIF_CELL if args.gif else LIVE_CELL)
@@ -180,6 +187,7 @@ def main() -> None:
             trajectory_path = args.trajectory,
             gif_path        = args.gif,
             cell_size       = cell_size,
+            fps             = args.fps,
         )
 
 

@@ -7,11 +7,11 @@ Lunar dark aesthetic: dark charcoal surface, near-black craters,
 blue drones, orange blueprint/blocks, yellow comm links.
 """
 
-# Terrain — dark lunar surface
-C_BG            = (10,  10,  12)   # window background near-black
-C_TERRAIN_PASS  = (45,  48,  52)   # dark charcoal passable cell
-C_TERRAIN_GRID  = (28,  30,  33)   # grid line (slightly darker than cell)
-C_TERRAIN_CRAT  = (8,   8,   9)    # near-black impassable crater
+# Terrain — gray lunar surface
+C_BG            = (40,  40,  45)   # window background, a bit lighter gray
+C_TERRAIN_PASS  = (70,  74,  80)   # slightly darker passable cell
+C_TERRAIN_GRID  = (55,  58,  63)   # grid line (slightly darker than cell)
+C_TERRAIN_CRAT  = (0,   0,   0)    # black impassable crater
 C_WARN_A        = (90,  40,  10)   # crater warning pulse A (dark amber)
 C_WARN_B        = (55,  20,  5)    # crater warning pulse B (darker amber)
 

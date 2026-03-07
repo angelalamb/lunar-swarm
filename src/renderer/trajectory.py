@@ -44,6 +44,7 @@ def record_trajectory(
     out_path:   str,
     comm_k:     int,
     device:     str,
+    crater_prob: float | None = None,
 ) -> None:
     """
     Run one episode with the trained policy and save the trajectory.
@@ -55,8 +56,14 @@ def record_trajectory(
         device    : torch device string
     """
     policy, policy_cfg       = _load_policy(checkpoint, comm_k, device)
-    env, obs, pos, state     = _init_recording_state(EnvConfig())
-    logger.info("Recording trajectory | checkpoint=%s K=%d", checkpoint, comm_k)
+    env_cfg = EnvConfig()
+    if crater_prob is not None:
+        env_cfg.crater_prob = crater_prob
+    env, obs, pos, state     = _init_recording_state(env_cfg)
+    logger.info(
+        "Recording trajectory | checkpoint=%s K=%d crater_prob=%.4f",
+        checkpoint, comm_k, env_cfg.crater_prob,
+    )
 
     done = False
     while not done:
