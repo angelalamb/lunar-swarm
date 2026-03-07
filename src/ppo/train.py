@@ -27,8 +27,19 @@ Usage:
 # ---------------------------------------------------------------------------
 import argparse
 import logging
+import os
+import sys
 import time
 from dataclasses import asdict
+from pathlib import Path
+
+# When invoked as a script (python ppo/train.py), __package__ is None and
+# relative imports (from .config import ...) fail. Fix that by adding the
+# package root to sys.path and setting __package__ so the package imports work.
+if __name__ == "__main__" and __package__ is None:
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    __package__ = "ppo"
 
 # ---------------------------------------------------------------------------
 # Third-party
