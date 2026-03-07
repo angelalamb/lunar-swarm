@@ -43,8 +43,10 @@ class LunarRenderer:
         self.win_w       = self.grid_px + HUD_WIDTH
         self.win_h       = self.grid_px
         self.font_sm     = pygame.font.SysFont("monospace", max(cell_size // 3, 9), bold=True)
-        self.font_hud    = pygame.font.SysFont("monospace", 13)
-        self.font_hud_lg = pygame.font.SysFont("monospace", 15, bold=True)
+        # HUD text should scale with cell size for readability.
+        hud_base = max(cell_size // 2, 14)
+        self.font_hud    = pygame.font.SysFont("monospace", hud_base)
+        self.font_hud_lg = pygame.font.SysFont("monospace", hud_base + 2, bold=True)
         logger.debug(
             "LunarRenderer ready | cell=%dpx grid=%dx%d window=%dx%d",
             cell_size, grid_size, grid_size, self.win_w, self.win_h,
@@ -206,10 +208,12 @@ class LunarRenderer:
         pygame.draw.rect(surface, C_HUD_BG, hud_rect)
         pygame.draw.line(surface, C_HUD_DIVIDER,
                          (self.grid_px, 0), (self.grid_px, self.win_h), 1)
-        y = 16
+        y = 18
+        # Ensure enough vertical spacing for larger HUD fonts to avoid overlap.
+        row_height = max(self.cell_size, 28)
         for label, value, accent in self._build_hud_lines(frame):
             self._draw_hud_row(surface, label, value, accent, y)
-            y += 34
+            y += row_height
 
     def _build_hud_lines(self, frame: dict) -> list:
         """Build (label, value, accent) rows for the HUD panel."""
