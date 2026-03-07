@@ -263,10 +263,16 @@ class PPOTrainer:
             "global_step":   self._global_step,
             "update":        self._update_count,
         }
+
+        # Always include mean_episode_reward so the CSV header contains the column
+        # even before the first episode completes.
         if self._episode_rewards:
             metrics["mean_episode_reward"] = float(
                 np.mean(self._episode_rewards[-50:])
             )
+        else:
+            metrics["mean_episode_reward"] = float("nan")
+
         return metrics
 
     def _log_to_console(self, metrics: dict) -> None:
