@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
 # ablation.sh
 #
-# Runs the full bandwidth ablation sweep — K=0, 1, 2, 6 — sequentially.
-# Each run is 5M steps (~8 hours on M4 CPU). Total wall time ~32 hours.
+# Runs ablation runs comparing urgency-based communication vs no communication.
+# Each run is 5M steps (~8 hours on M4 CPU). Total wall time ~16 hours.
 # Run overnight: nohup bash ablation.sh &> ablation.log &
 #
 # Output layout:
-#   checkpoints/ablation-k0/   — no communication
-#   checkpoints/ablation-k1/   — 1 message per drone per step
-#   checkpoints/ablation-k2/   — 2 messages (matches baseline)
-#   checkpoints/ablation-k6/   — full communication (all agents)
-#   logs/ablation-k{0,1,2,6}.csv
+#   checkpoints/ablation-comm/    — urgency-based communication (baseline)
+#   checkpoints/ablation-no-comm/ — communication disabled (comm_radius=0)
+#   logs/ablation-comm.csv
+#   logs/ablation-no-comm.csv
 #
 # W&B: runs offline. Sync after all runs complete with:
 #   wandb sync wandb/offline-run-*/
 #
 # To monitor progress while running:
 #   tail -f ablation.log
-#   watch -n 30 "tail -2 logs/ablation-k2.csv"
+#   watch -n 30 "tail -2 logs/ablation-comm.csv"
 
 set -euo pipefail
 
@@ -30,7 +29,7 @@ N_ENVS=4
 N_EPOCHS=4
 LR=3e-4
 ENTROPY_COEF=0.01
-K_VALUES=(0 1 2 6)
+RUN_NAMES=("comm" "no-comm")
 
 export WANDB_MODE=offline
 
@@ -43,38 +42,39 @@ log() {
 }
 
 run_ablation() {
-    local k=$1
-    log "Starting ablation k=${k}"
+    local name=$1
+    local extra_args="${2:-}"
+    log "Starting ablation run=${name}"
 
     python3 ppo/train.py \
-        --comm-k          "${k}" \
         --total-timesteps "${TOTAL_TIMESTEPS}" \
         --n-envs          "${N_ENVS}" \
         --n-epochs        "${N_EPOCHS}" \
         --lr              "${LR}" \
         --entropy-coef    "${ENTROPY_COEF}" \
-        --checkpoint-dir  "checkpoints/ablation-k${k}" \
-        --wandb-run-name  "ablation-k${k}" \
-        --csv-log-path    "logs/ablation-k${k}.csv"
+        --checkpoint-dir  "checkpoints/ablation-${name}" \
+        --wandb-run-name  "ablation-${name}" \
+        --csv-log-path    "logs/ablation-${name}.csv" \
+        ${extra_args}
 
-    log "Finished ablation k=${k}"
+    log "Finished ablation run=${name}"
 }
 
 summarise() {
-    log "All runs complete. Final mean_episode_reward per K:"
-    for k in "${K_VALUES[@]}"; do
-        local csv="logs/ablation-k${k}.csv"
+    log "All runs complete. Final mean_episode_reward per run:"
+    for name in "${RUN_NAMES[@]}"; do
+        local csv="logs/ablation-${name}.csv"
         if [[ -f "${csv}" ]]; then
-            # Extract last value of mean_episode_reward column
             local reward
             reward=$(python3 -c "
 import csv
+name = '${name}'
 rows = [r for r in csv.DictReader(open('${csv}')) if r.get('mean_episode_reward')]
-print(f'K={${k}}: {float(rows[-1][\"mean_episode_reward\"]):.2f}' if rows else 'K=${k}: no episodes completed')
+print(f'{name}: {float(rows[-1][\"mean_episode_reward\"]):.2f}' if rows else f'{name}: no episodes completed')
 ")
             log "${reward}"
         else
-            log "K=${k}: no CSV found"
+            log "${name}: no CSV found"
         fi
     done
 }
@@ -83,15 +83,13 @@ print(f'K={${k}}: {float(rows[-1][\"mean_episode_reward\"]):.2f}' if rows else '
 # Main
 # ---------------------------------------------------------------------------
 
-log "Ablation sweep started | K values: ${K_VALUES[*]} | timesteps: ${TOTAL_TIMESTEPS}"
-log "Estimated wall time: ~$((${#K_VALUES[@]} * 8)) hours"
-log "Logs: ablation.log | CSVs: logs/ablation-k{0,1,2,6}.csv"
+log "Ablation sweep started | runs: ${RUN_NAMES[*]} | timesteps: ${TOTAL_TIMESTEPS}"
+log "Estimated wall time: ~$((${#RUN_NAMES[@]} * 8)) hours"
 
 mkdir -p logs checkpoints
 
-for k in "${K_VALUES[@]}"; do
-    run_ablation "${k}"
-done
+run_ablation "comm"
+run_ablation "no-comm" "--comm-radius 0"
 
 summarise
 log "Ablation sweep complete"

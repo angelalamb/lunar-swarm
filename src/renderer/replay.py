@@ -143,7 +143,6 @@ def _parse_args() -> argparse.Namespace:
     rec = sub.add_parser("record", help="Record a trajectory from a checkpoint")
     rec.add_argument("--checkpoint", type=str, required=True)
     rec.add_argument("--out",        type=str, default="trajectory.pkl")
-    rec.add_argument("--comm-k",      type=int,   default=2)
     rec.add_argument("--crater-prob", type=float, default=None,
                      help="Override crater spawn probability (env. crater_prob).")
     rec.add_argument("--device",      type=str,   default="cpu")
@@ -177,7 +176,6 @@ def main() -> None:
         record_trajectory(
             checkpoint   = args.checkpoint,
             out_path     = args.out,
-            comm_k       = args.comm_k,
             device       = args.device,
             crater_prob  = args.crater_prob,
         )

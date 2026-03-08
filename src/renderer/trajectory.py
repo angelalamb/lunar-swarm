@@ -42,7 +42,6 @@ logger = logging.getLogger(__name__)
 def record_trajectory(
     checkpoint: str,
     out_path:   str,
-    comm_k:     int,
     device:     str,
     crater_prob: float | None = None,
 ) -> None:
@@ -52,23 +51,22 @@ def record_trajectory(
     Args:
         checkpoint: path to .pt checkpoint file
         out_path  : path to save trajectory pickle
-        comm_k    : bandwidth K for PolicyConfig
         device    : torch device string
     """
-    policy, policy_cfg       = _load_policy(checkpoint, comm_k, device)
+    policy, policy_cfg       = _load_policy(checkpoint, device)
     env_cfg = EnvConfig()
     if crater_prob is not None:
         env_cfg.crater_prob = crater_prob
     env, obs, pos, state     = _init_recording_state(env_cfg)
     logger.info(
-        "Recording trajectory | checkpoint=%s K=%d crater_prob=%.4f",
-        checkpoint, comm_k, env_cfg.crater_prob,
+        "Recording trajectory | checkpoint=%s crater_prob=%.4f",
+        checkpoint, env_cfg.crater_prob,
     )
 
     done = False
     while not done:
         obs, pos, done, state = _record_step(
-            policy, policy_cfg, env, obs, pos, state, comm_k
+            policy, policy_cfg, env, obs, pos, state
         )
 
     logger.info(
@@ -79,11 +77,11 @@ def record_trajectory(
 
 
 def _load_policy(
-    checkpoint: str, comm_k: int, device: str
+    checkpoint: str, device: str
 ) -> tuple[LunarSwarmPolicy, PolicyConfig]:
     """Load policy weights from checkpoint."""
     import torch
-    policy_cfg = PolicyConfig(device=device, comm_k=comm_k)
+    policy_cfg = PolicyConfig(device=device)
     policy     = LunarSwarmPolicy(policy_cfg)
     policy.load_state_dict(torch.load(checkpoint, map_location=device))
     policy.eval()
@@ -106,7 +104,6 @@ def _record_step(
     obs:        np.ndarray,
     pos:        np.ndarray,
     state:      dict,
-    comm_k:     int,
 ) -> tuple:
     """Step policy and env once, append frame to state."""
     actions, _, _, messages = policy.step(obs, pos)
@@ -114,7 +111,7 @@ def _record_step(
     frame       = _build_frame(
         env, pos, actions, comm_links,
         state["built_mask"], state["cum_reward"],
-        0, state["step"], comm_k,
+        0, state["step"],
     )
     state["frames"].append(frame)
     obs, rewards, done, info, pos = env.step(actions)
@@ -130,23 +127,19 @@ def _extract_comm_links(
     policy_cfg: PolicyConfig,
 ) -> list[tuple[int, int]]:
     """
-    Return (sender, receiver) pairs for active comm links this step.
+    Return (sender, receiver) pairs for all in-radius comm links this step.
 
-    Uses Chebyshev distance + comm_k to mirror CommRouter behaviour.
+    Shows all links within comm_radius (Chebyshev distance).
     """
     links = []
     n     = policy_cfg.n_agents
     for i in range(n):
-        distances = []
         for j in range(n):
             if i == j:
                 continue
             dist = int(np.abs(positions[i] - positions[j]).max())
             if dist <= policy_cfg.comm_radius:
-                distances.append((dist, j))
-        distances.sort()
-        for _, j in distances[:policy_cfg.comm_k]:
-            links.append((i, j))
+                links.append((i, j))
     return links
 
 
@@ -159,7 +152,6 @@ def _build_frame(
     reward:     float,
     episode:    int,
     step:       int,
-    comm_k:     int,
 ) -> dict:
     """Snapshot all render-relevant state into a serialisable dict."""
     return {
@@ -177,7 +169,6 @@ def _build_frame(
         "reward":          reward,
         "episode":         episode,
         "step":            step,
-        "comm_k":          comm_k,
     }
 
 

@@ -50,9 +50,10 @@ class LunarSwarmPolicy(nn.Module):
         with torch.no_grad():
             obs_t = self._to_tensor(obs)   # [N, obs_dim]
 
-            messages_t, gates_t = self._compute_messages_and_gates(obs_t)
+            messages_t = self._compute_messages(obs_t)
+            urgent_senders = self._urgent_per_agent(obs_t)
             received = self.router.route(
-                messages_t.squeeze(1), gates_t.squeeze(1), positions
+                messages_t.squeeze(1), urgent_senders, positions
             )
             actions, log_probs = self._act_all_agents(obs_t, received)
             values = self._compute_values(obs_t)
@@ -74,8 +75,8 @@ class LunarSwarmPolicy(nn.Module):
         B = positions.shape[0]
         N = self.cfg.n_agents
 
-        messages_t, gates_t = self._compute_messages_and_gates(obs)
-        received = self._batch_route(messages_t, gates_t, positions, B, N)
+        messages_t = self._compute_messages(obs)
+        received = self._batch_route(messages_t, positions, B, N, obs)
 
         log_probs, entropy = self._evaluate_all_agents(obs, actions, received)
 
@@ -90,13 +91,9 @@ class LunarSwarmPolicy(nn.Module):
         )
         return log_probs, entropy, values
 
-    def _compute_messages_and_gates(
-        self, obs: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute outgoing messages and bandwidth gates for all agents."""
-        messages = self.actor.encode_message(obs).unsqueeze(1)   # [..., 1, msg_dim]
-        gates = self.actor.compute_gate(obs).unsqueeze(1)        # [..., 1, n_agents-1]
-        return messages, gates
+    def _compute_messages(self, obs: torch.Tensor) -> torch.Tensor:
+        """Compute outgoing messages for all agents."""
+        return self.actor.encode_message(obs).unsqueeze(1)   # [..., 1, msg_dim]
 
     def _act_all_agents(
         self,
@@ -148,21 +145,59 @@ class LunarSwarmPolicy(nn.Module):
     def _batch_route(
         self,
         messages_t: torch.Tensor,
-        gates_t: torch.Tensor,
         positions: np.ndarray,
         B: int,
         N: int,
+        obs: torch.Tensor,
     ) -> list[Optional[torch.Tensor]]:
         """Route messages for a full batch of steps."""
         all_received = []
         for b in range(B):
             start = b * N
+            obs_b  = obs[start:start + N]
             msgs_b = messages_t[start:start + N].squeeze(1)   # [N, msg_dim]
-            gates_b = gates_t[start:start + N].squeeze(1)      # [N, N-1]
-            pos_b = positions[b]                              # [N, 2]
-            received = self.router.route(msgs_b, gates_b, pos_b)
+            pos_b  = positions[b]                              # [N, 2]
+            urgent_senders = self._urgent_per_agent(obs_b)
+            received = self.router.route(msgs_b, urgent_senders, pos_b)
             all_received.extend(received)
         return all_received
+
+    def _urgent_per_agent(self, obs_t: torch.Tensor) -> list[bool]:
+        """Return per-agent urgency flags (list of N bools).
+
+        Agent i is urgent if any of:
+          - Crater (UNSTABLE terrain, encoded as 1.0) visible in local view CH_TERRAIN
+          - Active solar zone visible in CH_SOLAR
+          - Disabled drone visible in CH_DISABLED_DRONE
+          - Carrying a block AND blueprint cell visible in CH_BLUEPRINT
+
+        obs layout: local_view_flat(view_flat) | own_state(5) | all_drones(N*5) | depot(3)
+        Channels are stored channel-major: ch_k occupies obs[k*49:(k+1)*49].
+        """
+        N = self.cfg.n_agents
+        # obs layout: local_view_flat | own_state(5) | all_drones(N*5) | depot(3)
+        all_drones_start = self.cfg.obs_dim - N * 5 - 3   # 299
+        view_flat        = all_drones_start - 5            # 294
+        n_channels       = 6
+        view_cells       = view_flat // n_channels         # 49 (7×7)
+
+        # Channel slice offsets within the local view
+        ch_terrain  = slice(0 * view_cells, 1 * view_cells)           # 0:49
+        ch_blueprint = slice(1 * view_cells, 2 * view_cells)          # 49:98
+        ch_solar    = slice(2 * view_cells, 3 * view_cells)           # 98:147
+        ch_disabled = slice(5 * view_cells, 6 * view_cells)           # 245:294
+        carrying_idx = view_flat + 2                                   # 296
+
+        urgent = []
+        for i in range(N):
+            obs_i = obs_t[i]   # [obs_dim]
+            crater   = (obs_i[ch_terrain] == 1.0).any()
+            solar    = (obs_i[ch_solar] > 0).any()
+            disabled = (obs_i[ch_disabled] > 0).any()
+            carrying = obs_i[carrying_idx] == 1.0
+            blueprint_visible = (obs_i[ch_blueprint] > 0).any()
+            urgent.append(bool(crater or solar or disabled or (carrying and blueprint_visible)))
+        return urgent
 
     def _to_tensor(self, x: np.ndarray) -> torch.Tensor:
         """Convert numpy array to float32 tensor on the configured device."""

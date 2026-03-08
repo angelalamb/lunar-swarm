@@ -53,24 +53,6 @@ class MessageEncoder(nn.Module):
         return x
 
 
-class BandwidthGate(nn.Module):
-    """Hard binary gate controlling which neighbors receive a message."""
-
-    def __init__(self, obs_dim: int, max_neighbors: int) -> None:
-        super().__init__()
-        self.fc = _orthogonal_init(nn.Linear(obs_dim, max_neighbors), gain=1.0)
-        nn.init.constant_(self.fc.bias, 0.0)   # 50% send probability at init
-        logger.debug("BandwidthGate | obs_dim=%d max_neighbors=%d", obs_dim, max_neighbors)
-
-    def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        # obs: [B, obs_dim]
-        logits = self.fc(obs)                           # [B, max_neighbors]
-        soft   = torch.sigmoid(logits)                  # [B, max_neighbors]
-        hard   = (soft > 0.5).float()                   # [B, max_neighbors]
-        gate   = hard - soft.detach() + soft            # STE: hard fwd, soft bwd
-        return gate                                     # [B, max_neighbors]
-
-
 class MessageAttention(nn.Module):
     """Aggregate received neighbor messages via scaled dot-product attention."""
 

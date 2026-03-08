@@ -331,7 +331,7 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--wandb-run-name",  type=str,   default="")
     p.add_argument("--checkpoint-dir",  type=str,   default="checkpoints")
     p.add_argument("--device",          type=str,   default="cpu")
-    p.add_argument("--comm-k",        type=int,   default=2)
+    p.add_argument("--comm-radius",   type=int,   default=5)
     p.add_argument("--entropy-coef",  type=float, default=0.01)
     p.add_argument("--csv-log-path", type=str, default="logs/training.csv")
     p.add_argument("--debug",           action="store_true")
@@ -408,8 +408,8 @@ def main() -> None:
         csv_log_path    = csv_log_path,
     )
     policy_cfg = PolicyConfig(
-        device = args.device,
-        comm_k = args.comm_k,
+        device      = args.device,
+        comm_radius = args.comm_radius,
     )
 
     policy = LunarSwarmPolicy(policy_cfg)

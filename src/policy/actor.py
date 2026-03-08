@@ -10,7 +10,6 @@ import torch.nn as nn
 from .config import PolicyConfig
 from .components import (
     ActorHead,
-    BandwidthGate,
     MessageAttention,
     MessageEncoder,
     ObsEncoder,
@@ -27,9 +26,8 @@ class ActorNetwork(nn.Module):
         self.cfg = cfg
         self.obs_encoder = ObsEncoder(cfg.obs_dim, cfg.hidden_dim)
         self.msg_encoder = MessageEncoder(cfg.obs_dim, cfg.msg_dim)
-        self.bandwidth_gate = BandwidthGate(cfg.obs_dim, cfg.n_agents - 1)
-        self.attention = MessageAttention(cfg.hidden_dim, cfg.msg_dim)
-        self.actor_head = ActorHead(cfg.hidden_dim, cfg.msg_dim, cfg.n_actions)
+        self.attention   = MessageAttention(cfg.hidden_dim, cfg.msg_dim)
+        self.actor_head  = ActorHead(cfg.hidden_dim, cfg.msg_dim, cfg.n_actions)
         self._shapes_logged = False
 
         n_params = sum(p.numel() for p in self.parameters())
@@ -52,10 +50,6 @@ class ActorNetwork(nn.Module):
     def encode_message(self, obs: torch.Tensor) -> torch.Tensor:
         """Encode outgoing message from own observation."""
         return self.msg_encoder(obs)   # [B, msg_dim]
-
-    def compute_gate(self, obs: torch.Tensor) -> torch.Tensor:
-        """Compute hard binary gate over neighbors."""
-        return self.bandwidth_gate(obs)   # [B, n_agents-1]
 
     def act(
         self,

@@ -17,21 +17,27 @@ class CommRouter:
     def __init__(self, cfg: PolicyConfig) -> None:
         self.cfg = cfg
         logger.debug(
-            "CommRouter | n_agents=%d comm_radius=%d comm_k=%d",
-            cfg.n_agents, cfg.comm_radius, cfg.comm_k,
+            "CommRouter | n_agents=%d comm_radius=%d",
+            cfg.n_agents, cfg.comm_radius,
         )
 
     def route(
         self,
         messages: torch.Tensor,
-        gates: torch.Tensor,
+        urgent_senders: list[bool],
         positions: np.ndarray,
     ) -> list[Optional[torch.Tensor]]:
-        """Route messages to each agent based on proximity and gate decisions."""
+        """Route messages from urgent senders to nearby agents.
+
+        A sender only broadcasts if urgent_senders[i] is True.
+        Receivers collect messages from all urgent in-radius senders.
+        """
         neighbor_map = self._build_neighbor_map(positions)
         received = []
         for i in range(self.cfg.n_agents):
-            msgs_i = self._collect_messages_for_agent(i, messages, gates, neighbor_map)
+            msgs_i = self._collect_messages_for_agent(
+                i, messages, urgent_senders, neighbor_map
+            )
             received.append(msgs_i)
         return received
 
@@ -56,30 +62,15 @@ class CommRouter:
         self,
         agent_idx: int,
         messages: torch.Tensor,
-        gates: torch.Tensor,
+        urgent_senders: list[bool],
         neighbor_map: dict[int, list[int]],
     ) -> Optional[torch.Tensor]:
-        """Collect all messages actually transmitted to a given agent."""
-        received = []
-        for sender_idx in neighbor_map[agent_idx]:
-            gate_value = self._get_gate_value(gates, sender_idx, agent_idx)
-            if gate_value > 0.5:
-                received.append(messages[sender_idx])
-
+        """Collect messages from all urgent in-radius senders."""
+        received = [
+            messages[sender_idx]
+            for sender_idx in neighbor_map[agent_idx]
+            if urgent_senders[sender_idx]
+        ]
         if not received:
             return None
-
         return torch.stack(received, dim=0).unsqueeze(0)   # [1, n_recv, msg_dim]
-
-    def _get_gate_value(
-        self,
-        gates: torch.Tensor,
-        sender_idx: int,
-        receiver_idx: int,
-    ) -> float:
-        """Look up the gate value from sender to receiver."""
-        neighbors = sorted(
-            [j for j in range(self.cfg.n_agents) if j != sender_idx]
-        )
-        neighbor_position = neighbors.index(receiver_idx)
-        return gates[sender_idx, neighbor_position].item()

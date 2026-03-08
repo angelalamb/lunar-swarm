@@ -7,6 +7,7 @@ import numpy as np
 from lunar_env.types import (
     CH_AGENTS,
     CH_BLUEPRINT,
+    CH_DISABLED_DRONE,
     CH_OTHER_DRONES,
     CH_SOLAR,
     CH_TERRAIN,
@@ -49,11 +50,18 @@ class ObservationMixin:
                     continue
                 count = self._agent_count_at(nr, nc)
                 other = count - (1 if (nr, nc) == (int(drone.position[0]), int(drone.position[1])) else 0)
-                view[CH_TERRAIN,      vi, vj] = self.terrain[nr, nc]   / 2.0
-                view[CH_BLUEPRINT,    vi, vj] = float(self.blueprint[nr, nc])
-                view[CH_SOLAR,        vi, vj] = float(self.solar_mask[nr, nc])
-                view[CH_AGENTS,       vi, vj] = count / self.cfg.n_agents
-                view[CH_OTHER_DRONES, vi, vj] = float(other > 0)
+                disabled_here = any(
+                    d.status == DroneStatus.DISABLED
+                    for d in self.drones
+                    if int(d.position[0]) == nr and int(d.position[1]) == nc
+                    and d.idx != drone.idx
+                )
+                view[CH_TERRAIN,        vi, vj] = self.terrain[nr, nc] / 2.0
+                view[CH_BLUEPRINT,      vi, vj] = float(self.blueprint[nr, nc])
+                view[CH_SOLAR,          vi, vj] = float(self.solar_mask[nr, nc])
+                view[CH_AGENTS,         vi, vj] = count / self.cfg.n_agents
+                view[CH_OTHER_DRONES,   vi, vj] = float(other > 0)
+                view[CH_DISABLED_DRONE, vi, vj] = float(disabled_here)
 
         return view
 
