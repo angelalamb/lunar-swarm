@@ -37,21 +37,6 @@ class ObsEncoder(nn.Module):
         return x
 
 
-class MessageEncoder(nn.Module):
-    """Encode an agent's observation into a fixed-size message vector."""
-
-    def __init__(self, obs_dim: int, msg_dim: int) -> None:
-        super().__init__()
-        self.fc1 = _orthogonal_init(nn.Linear(obs_dim, msg_dim * 2), gain=2 ** 0.5)
-        self.fc2 = _orthogonal_init(nn.Linear(msg_dim * 2, msg_dim), gain=0.01)
-        logger.debug("MessageEncoder | obs_dim=%d msg_dim=%d", obs_dim, msg_dim)
-
-    def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        # obs: [B, obs_dim]
-        x = torch.tanh(self.fc1(obs))   # [B, msg_dim*2]
-        x = torch.tanh(self.fc2(x))     # [B, msg_dim]
-        return x
-
 
 class MessageAttention(nn.Module):
     """Aggregate received neighbor messages via scaled dot-product attention."""

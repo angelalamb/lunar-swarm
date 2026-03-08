@@ -21,6 +21,6 @@ class PolicyConfig:
     n_agents:     int   = 6
     n_actions:    int   = 6
     hidden_dim:   int   = 128
-    msg_dim:      int   = 32
+    msg_dim:      int   = 8      # structured message: 4 directional crater + solar + disabled + row + col
     comm_radius:  int   = 5      # must match EnvConfig.comm_radius
     device:       str   = "cpu"
