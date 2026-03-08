@@ -8,15 +8,15 @@
 # Output layout:
 #   checkpoints/ablation-comm/    — urgency-based communication (baseline)
 #   checkpoints/ablation-no-comm/ — communication disabled (comm_radius=0)
-#   logs/ablation-comm.csv
-#   logs/ablation-no-comm.csv
+#   logs/ablation-comm_MM_DD_YYYY_N.csv
+#   logs/ablation-no-comm_MM_DD_YYYY_N.csv
 #
 # W&B: runs offline. Sync after all runs complete with:
 #   wandb sync wandb/offline-run-*/
 #
 # To monitor progress while running:
 #   tail -f ablation.log
-#   watch -n 30 "tail -2 logs/ablation-comm.csv"
+#   watch -n 30 "tail -2 logs/ablation-comm_*.csv"
 
 set -euo pipefail
 
@@ -63,8 +63,10 @@ run_ablation() {
 summarise() {
     log "All runs complete. Final mean_episode_reward per run:"
     for name in "${RUN_NAMES[@]}"; do
-        local csv="logs/ablation-${name}.csv"
-        if [[ -f "${csv}" ]]; then
+        # train.py appends _MM_DD_YYYY_N to the log path; find the newest match
+        local csv
+        csv=$(ls -t logs/ablation-"${name}"_*.csv 2>/dev/null | head -1)
+        if [[ -n "${csv}" ]]; then
             local reward
             reward=$(python3 -c "
 import csv
