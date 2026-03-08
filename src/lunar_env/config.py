@@ -17,5 +17,5 @@ class EnvConfig:
     comm_radius:        int   = 5        # max distance for message passing
     solar_event_prob:   float = 0.01     # per-step probability of new solar event
     solar_duration:     int   = 20       # steps a solar event lasts
-    crater_prob:        float = 0.008    # per-step probability of new crater warning
+    crater_prob:        float = 0.04     # per-step probability of new crater warning
     seed:               Optional[int] = None
