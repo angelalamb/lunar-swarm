@@ -169,7 +169,6 @@ class LunarSwarmPolicy(nn.Module):
           - Crater (UNSTABLE terrain, encoded as 1.0) visible in local view CH_TERRAIN
           - Active solar zone visible in CH_SOLAR
           - Disabled drone visible in CH_DISABLED_DRONE
-          - Carrying a block AND blueprint cell visible in CH_BLUEPRINT
 
         obs layout: local_view_flat(view_flat) | own_state(5) | all_drones(N*5) | depot(3)
         Channels are stored channel-major: ch_k occupies obs[k*49:(k+1)*49].
@@ -183,10 +182,8 @@ class LunarSwarmPolicy(nn.Module):
 
         # Channel slice offsets within the local view
         ch_terrain  = slice(0 * view_cells, 1 * view_cells)           # 0:49
-        ch_blueprint = slice(1 * view_cells, 2 * view_cells)          # 49:98
         ch_solar    = slice(2 * view_cells, 3 * view_cells)           # 98:147
         ch_disabled = slice(5 * view_cells, 6 * view_cells)           # 245:294
-        carrying_idx = view_flat + 2                                   # 296
 
         urgent = []
         for i in range(N):
@@ -194,9 +191,7 @@ class LunarSwarmPolicy(nn.Module):
             crater   = (obs_i[ch_terrain] == 1.0).any()
             solar    = (obs_i[ch_solar] > 0).any()
             disabled = (obs_i[ch_disabled] > 0).any()
-            carrying = obs_i[carrying_idx] == 1.0
-            blueprint_visible = (obs_i[ch_blueprint] > 0).any()
-            urgent.append(bool(crater or solar or disabled or (carrying and blueprint_visible)))
+            urgent.append(bool(crater or solar or disabled))
         return urgent
 
     def _to_tensor(self, x: np.ndarray) -> torch.Tensor:
