@@ -29,7 +29,7 @@ N_ENVS=4
 N_EPOCHS=4
 LR=3e-4
 ENTROPY_COEF=0.01
-RUN_NAMES=("comm" "no-comm")
+RUN_NAMES=("comm_full_run" "no-comm_full_run")
 
 export WANDB_MODE=offline
 
