@@ -38,6 +38,7 @@ wandb/
 # Temporary files
 *.tmp
 *.swp
+nohup.out
 
 # Checkpoints (PPO training models)
 checkpoints/
